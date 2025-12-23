@@ -1,0 +1,1177 @@
+# Default values for fsm.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+fsm:
+
+  #
+  # -- FSM control plane image parameters
+  image:
+    # -- Container image registry for control plane images
+    registry: flomesh
+    # -- Container image pull policy for control plane containers
+    pullPolicy: IfNotPresent
+    # -- Container image tag for control plane images
+    tag: "1.6.0"
+    # -- Image name defaults
+    name:
+      # -- fsm-controller's image name
+      fsmController: fsm-controller
+      # -- fsm-injector's image name
+      fsmInjector: fsm-injector
+      # -- Sidecar init container's image name
+      fsmSidecarInit: fsm-sidecar-init
+      # -- fsm-boostrap's image name
+      fsmBootstrap: fsm-bootstrap
+      # -- fsm-crds' image name
+      fsmCRDs: fsm-crds
+      # -- fsm-preinstall's image name
+      fsmPreinstall: fsm-preinstall
+      # -- fsm-healthcheck's image name
+      fsmHealthcheck: fsm-healthcheck
+      # -- fsm-xnetmgmt's image name
+      fsmXnetmgmt: fsm-xnetmgmt
+      # -- fsm-connector's image name
+      fsmConnector: fsm-connector
+      # -- fsm-ingress's image name
+      fsmIngress: fsm-ingress
+      # -- fsm-gateway's image name
+      fsmGateway: fsm-gateway
+      # -- fsm-curl's image name
+      fsmCurl: fsm-curl
+    # -- Image digest (defaults to latest compatible tag)
+    digest:
+      # -- fsm-controller's image digest
+      fsmController: ""
+      # -- fsm-injector's image digest
+      fsmInjector: ""
+      # -- Sidecar init container's image digest
+      fsmSidecarInit: ""
+      # -- fsm-crds' image digest
+      fsmCRDs: ""
+      # -- fsm-boostrap's image digest
+      fsmBootstrap: ""
+      # -- fsm-preinstall's image digest
+      fsmPreinstall: ""
+      # -- fsm-healthcheck's image digest
+      fsmHealthcheck: ""
+      # -- fsm-xnetwork's image digest
+      fsmXnetmgmt: ""
+      # -- fsm-connector's image digest
+      fsmConnector: ""
+      # -- fsm-ingress's image digest
+      fsmIngress: ""
+      # -- fsm-gateway's image digest
+      fsmGateway: ""
+      # -- fsm-curl's image digest
+      fsmCurl: ""
+
+  # -- `fsm-controller` image pull secret
+  imagePullSecrets: [ ]
+
+  # -- Traffic interception mode in the mesh
+  trafficInterceptionMode: PodLevel
+
+  # -- Sidecar supported by fsm
+  sidecar:
+    image:
+      # -- Registry for sidecar image
+      registry: flomesh
+      # -- Sidecar image name
+      name: pipy
+      # -- Sidecar image tag
+      tag: 1.5.14
+    # -- Sidecar runs without mTLS
+    sidecarDisabledMTLS: false
+    # -- Sidecar compresses config.json
+    compressConfig: true
+    # -- This feature delays application startup until the pod proxy is ready to accept traffic, mitigating some startup race conditions.
+    holdApplicationUntilProxyStarts: true
+    # -- This feature delays the pod proxy exit until active downstream connections end.
+    gracefulExitUntilDownstreamEnds: true
+    # -- Log level for the proxy sidecar. Non developers should generally never set this value. In production environments the LogLevel should be set to `error`
+    sidecarLogLevel: error
+    # -- Sets connect/idle/read/write timeout
+    sidecarTimeout: 60
+
+  # -- Pipy RepoServer
+  repoServer:
+    image:
+      # -- Registry for repo server image
+      registry: flomesh
+      # -- Repo server image name
+      name: pipy-repo
+      # -- Repo server image tag
+      tag: 1.5.14
+    # -- if false , Pipy RepoServer is installed within fsmController pod.
+    standalone: false
+    # -- ipaddr of host/service where Pipy RepoServer is installed
+    ipaddr: "127.0.0.1"
+    # -- port of pipy RepoServer
+    port: 6060
+    # -- codebase is the folder used by fsmController.
+    codebase: ""
+
+  # -- Global Traffic Warmup policy
+  warmup:
+    enable: false
+    duration: 90s
+    # -- MinWeight configures the minimum percentage of origin weight
+    # -- If unspecified, defaults to 10
+    minWeight: 10
+    # -- MaxWeight configures the maximum percentage of origin weight
+    # -- If unspecified, defaults to 100
+    maxWeight: 100
+
+  pluginChains:
+    inbound-tcp:
+      - plugin: modules/inbound-tls-termination
+        priority: 130
+        disable: false
+      - plugin: modules/inbound-tcp-routing
+        priority: 120
+        disable: false
+      - plugin: modules/inbound-tcp-load-balancing
+        priority: 110
+        disable: false
+      - plugin: modules/inbound-tcp-default
+        priority: 100
+        disable: false
+    inbound-http:
+      - plugin: modules/inbound-tls-termination
+        priority: 180
+      - plugin: modules/inbound-http-routing
+        priority: 170
+      - plugin: modules/inbound-metrics-http
+        priority: 160
+      - plugin: modules/inbound-tracing-http
+        priority: 150
+      - plugin: modules/inbound-logging-http
+        priority: 140
+      - plugin: modules/inbound-throttle-service
+        priority: 130
+      - plugin: modules/inbound-throttle-route
+        priority: 120
+      - plugin: modules/inbound-http-load-balancing
+        priority: 110
+      - plugin: modules/inbound-http-default
+        priority: 100
+    outbound-tcp:
+      - plugin: modules/outbound-tcp-routing
+        priority: 120
+      - plugin: modules/outbound-tcp-load-balancing
+        priority: 110
+      - plugin: modules/outbound-tcp-default
+        priority: 100
+    outbound-http:
+      - plugin: modules/outbound-http-routing
+        priority: 160
+      - plugin: modules/outbound-metrics-http
+        priority: 150
+      - plugin: modules/outbound-tracing-http
+        priority: 140
+      - plugin: modules/outbound-logging-http
+        priority: 130
+      - plugin: modules/outbound-circuit-breaker
+        priority: 120
+      - plugin: modules/outbound-http-load-balancing
+        priority: 110
+      - plugin: modules/outbound-http-default
+        priority: 100
+
+  #
+  # -- FSM controller parameters
+  fsmController:
+    # -- FSM controller's replica count (ignored when autoscale.enable is true)
+    replicaCount: 1
+    # -- FSM controller's container resource parameters. See https://docs.flomesh.io/docs/guides/ha_scale/scale/ for more details.
+    resource:
+      limits:
+        cpu: "2"
+        memory: "2G"
+      requests:
+        cpu: "0.5"
+        memory: "256M"
+    # -- FSM controller's pod labels
+    podLabels: { }
+    # -- Enable Pod Disruption Budget
+    enablePodDisruptionBudget: false
+    # -- Auto scale configuration
+    autoScale:
+      # -- Enable Autoscale
+      enable: false
+      # -- Minimum replicas for autoscale
+      minReplicas: 1
+      # -- Maximum replicas for autoscale
+      maxReplicas: 5
+      cpu:
+        # -- Average target CPU utilization (%)
+        targetAverageUtilization: 80
+      memory:
+        # -- Average target memory utilization (%)
+        targetAverageUtilization: 80
+
+    ## Affinity settings for pod assignment
+    ## Ref: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/os
+                  operator: In
+                  values:
+                    - linux
+                - key: kubernetes.io/arch
+                  operator: In
+                  values:
+                    - amd64
+                    - arm64
+      podAntiAffinity:
+        preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                  - key: app
+                    operator: In
+                    values:
+                      - fsm-controller
+              topologyKey: kubernetes.io/hostname
+            weight: 100
+
+    # -- Node tolerations applied to control plane pods.
+    # The specified tolerations allow pods to schedule onto nodes with matching taints.
+    tolerations: [ ]
+
+    # -- FSM controller's init-container resource parameters. See https://docs.flomesh.io/docs/guides/ha_scale/scale/ for more details.
+    initResources:
+      limits:
+        cpu: "500m"
+        memory: "512M"
+      requests:
+        cpu: "200m"
+        memory: "128M"
+    # -- FSM pipy repo's container resource parameters. See https://docs.flomesh.io/docs/guides/ha_scale/scale/ for more details.
+    repoResources:
+      limits:
+        cpu: "2"
+        memory: "2G"
+      requests:
+        cpu: "0.5"
+        memory: "256M"
+
+  #
+  # -- FSM xnetwork parameters
+  fsmXnetwork:
+    # -- xmgt
+    xmgt:
+      resource:
+        limits:
+          cpu: "1.5"
+          memory: "1G"
+        requests:
+          cpu: "0.5"
+          memory: "256M"
+    # -- xnet
+    xnet:
+      features:
+        mesh:
+          enable: true
+          magic:
+            ipv4: "0400040"
+            ipv6: "02"
+          filter:
+            ports:
+              inbound: "mesh"
+              outbound: "mesh"
+        e4lb:
+          enable: false
+          magic:
+            ipv4: "0A50"
+            ipv6: "0A50"
+      image:
+        # -- Registry for xnet image
+        registry: flomesh
+        # -- xnet image name
+        name: xnet
+        # -- xnet image tag
+        tag: latest
+      resource:
+        limits:
+          cpu: "1.5"
+          memory: "1G"
+        requests:
+          cpu: "0.5"
+          memory: "256M"
+      flush:
+        conntrack:
+          tcp:
+            crontab: "30 3 */1 * *" ## At 3:30am every day
+            idleSeconds: 3600
+            batchSize: 4096
+          udp:
+            crontab: "*/2 * * * *" ## Every 120 seconds
+            idleSeconds: 120
+            batchSize: 4096
+      nodePaths:
+        k8s:
+          enable: false
+          cniBin: "/opt/cni/bin"
+          cniNetd: "/etc/cni/net.d"
+          sysFs: "/opt"
+          sysProc: "/proc"
+          sysRun: "/var/run"
+        k3s:
+          enable: true
+          # -- If the version is higher than v1.28, it needs to be set to:
+          # -- /var/lib/rancher/k3s/data/cni
+          cniBin: "/bin"
+          cniNetd: "/var/lib/rancher/k3s/agent/etc/cni/net.d"
+          sysFs: "/opt"
+          sysProc: "/proc"
+          sysRun: "/var/run"
+      cnis:
+        flannel:
+          enable: true
+          bridge4:
+            enable: true
+            name: cni0
+            mac: ""
+          bridge6:
+            enable: false
+            name: cni0
+            mac: ""
+        calicoVxlan:
+          enable: false
+          bridge4:
+            enable: false
+            name: vxlan.calico
+            mac: ee:ee:ee:ee:ee:ee
+          bridge6:
+            enable: false
+            name: vxlan-v6.calico
+            mac: ee:ee:ee:ee:ee:ee
+    ## Affinity settings for pod assignment
+    ## Ref: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/os
+                  operator: In
+                  values:
+                    - linux
+                - key: kubernetes.io/arch
+                  operator: In
+                  values:
+                    - amd64
+                    - arm64
+      podAntiAffinity:
+        preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                  - key: app
+                    operator: In
+                    values:
+                      - fsm-xnetwork
+              topologyKey: kubernetes.io/hostname
+            weight: 100
+
+    # -- Node tolerations applied to control plane pods.
+    # The specified tolerations allow pods to schedule onto nodes with matching taints.
+    tolerations: [ ]
+
+    # -- FSM xnetwork's init-container resource parameters.
+    initResources:
+      limits:
+        cpu: "500m"
+        memory: "512M"
+      requests:
+        cpu: "200m"
+        memory: "128M"
+  #
+  # -- Prometheus parameters
+  prometheus:
+    # -- Prometheus's container resource parameters
+    resources:
+      limits:
+        cpu: "1"
+        memory: "2G"
+      requests:
+        cpu: "0.5"
+        memory: "512M"
+    # -- Prometheus service's port
+    port: 7070
+    # -- Prometheus data rentention configuration
+    retention:
+      # -- Prometheus data retention time
+      time: 15d
+    # -- Image used for Prometheus
+    image:
+      # -- Registry for Prometheus image
+      registry: prom
+      # -- Prometheus image name
+      name: prometheus
+      # -- Prometheus image tag
+      tag: v2.34.0
+    ## Node labels for pod assignment
+    ## Ref: https://kubernetes.io/docs/user-guide/node-selection/
+    nodeSelector: { }
+
+    ## Affinity settings for pod assignment
+    ## Ref: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/os
+                  operator: In
+                  values:
+                    - linux
+                - key: kubernetes.io/arch
+                  operator: In
+                  values:
+                    - amd64
+                    - arm64
+                    - arm
+                    - ppc64le
+                    - s390x
+
+    # -- Node tolerations applied to control plane pods.
+    # The specified tolerations allow pods to schedule onto nodes with matching taints.
+    tolerations: [ ]
+
+  # -- The trust domain to use as part of the common name when requesting new certificates.
+  trustDomain: cluster.local
+
+  certificateProvider:
+    # -- The Certificate manager type: `tresor`, `vault` or `cert-manager`
+    kind: tresor
+    # -- Service certificate validity duration for certificate issued to workloads to communicate over mTLS
+    serviceCertValidityDuration: 24h
+    # -- Certificate key bit size for data plane certificates issued to workloads to communicate over mTLS
+    certKeyBitSize: 2048
+
+  #
+  # -- Hashicorp Vault configuration
+  vault:
+    # --  Hashicorp Vault host/service - where Vault is installed
+    host: ""
+    # -- port to use to connect to Vault
+    port: 8200
+    # -- protocol to use to connect to Vault
+    protocol: http
+    # -- token that should be used to connect to Vault
+    token: ""
+    # -- Vault role to be used by Mesh
+    role: flomesh
+    # -- The Kubernetes secret storing the Vault token used in FSM. The secret must be located in the namespace of the FSM installation
+    secret:
+      # -- The Kubernetes secret name storing the Vault token used in FSM
+      name: ""
+      # -- The Kubernetes secret key with the value bring the Vault token
+      key: ""
+
+  #
+  # -- cert-manager.io configuration
+  certmanager:
+    # --  cert-manager issuer namecert-manager issuer name
+    issuerName: fsm-ca
+    # -- cert-manager issuer kind
+    issuerKind: Issuer
+    # -- cert-manager issuer group
+    issuerGroup: cert-manager.io
+
+  # -- The Kubernetes secret name to store CA bundle for the root CA used in FSM
+  caBundleSecretName: fsm-ca-bundle
+
+  #
+  # -- Grafana parameters
+  grafana:
+    # -- Grafana service's port
+    port: 3000
+    # -- Enable Remote Rendering in Grafana
+    enableRemoteRendering: false
+    # -- Image used for Grafana
+    image:
+      # -- Registry for Grafana image
+      registry: grafana
+      # -- Grafana image name
+      name: grafana
+      # -- Grafana image tag
+      tag: 8.2.2
+    # -- Image used for Grafana Renderer
+    rendererImage:
+      # -- Registry for Grafana Renderer image
+      registry: grafana
+      # -- Grafana Renderer image name
+      name: grafana-image-renderer
+      # -- Grafana Renderer image tag
+      tag: 3.2.1
+
+    ## Node labels for pod assignment
+    ## Ref: https://kubernetes.io/docs/user-guide/node-selection/
+    nodeSelector: { }
+
+    ## Affinity settings for pod assignment
+    ## Ref: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/os
+                  operator: In
+                  values:
+                    - linux
+                - key: kubernetes.io/arch
+                  operator: In
+                  values:
+                    - amd64
+                    - arm64
+                    - arm
+                    - ppc64le
+                    - s390x
+
+    # -- Node tolerations applied to control plane pods.
+    # The specified tolerations allow pods to schedule onto nodes with matching taints.
+    tolerations: [ ]
+
+  # -- Enable permissive traffic policy mode
+  enablePermissiveTrafficPolicy: true
+
+  # -- Specifies a boolean indicating if load balancing based on request is enabled for http1.
+  http1PerRequestLoadBalancing: false
+
+  # -- Specifies a boolean indicating if load balancing based on request is enabled for http2.
+  http2PerRequestLoadBalancing: true
+
+  # -- Service access mode
+  serviceAccessMode: mixed
+
+  # -- Enable egress in the mesh
+  enableEgress: true
+
+  # -- Enable reconciler for FSM's CRDs and mutating webhook
+  enableReconciler: false
+
+  # -- Deploy Prometheus with FSM installation
+  # 部署Prometheus - 需要打开，开启监控指标
+  deployPrometheus: true
+
+  # -- Deploy Grafana with FSM installation
+  # 部署Grafana - 需要打开，展示监控指标
+  deployGrafana: true
+
+  # -- Deploy Jaeger during FSM installation
+  deployJaeger: false
+
+  # -- Enable Fluent Bit sidecar deployment on FSM controller's pod
+  enableFluentbit: false
+
+  #
+  # -- FluentBit parameters
+  fluentBit:
+    # -- Fluent Bit sidecar container name
+    name: fluentbit-logger
+    # -- Image used for FluentBit
+    image:
+      # -- Registry for FluentBit image
+      registry: fluent
+      # -- FluentBit image name
+      name: fluent-bit
+      # -- FluentBit image tag
+      tag: 1.6.4
+    # -- PullPolicy for Fluent Bit sidecar container
+    pullPolicy: IfNotPresent
+    # -- Fluent Bit output plugin
+    outputPlugin: stdout
+    # -- WorkspaceId for Fluent Bit output plugin to Log Analytics
+    workspaceId: ""
+    # -- Primary Key for Fluent Bit output plugin to Log Analytics
+    primaryKey: ""
+    # -- Enable proxy support toggle for Fluent Bit
+    enableProxySupport: false
+    # -- Optional HTTP proxy endpoint for Fluent Bit
+    httpProxy: ""
+    # -- Optional HTTPS proxy endpoint for Fluent Bit
+    httpsProxy: ""
+
+  # -- Identifier for the instance of a service mesh within a cluster
+  meshName: fsm
+
+  # -- Proxy mode for the proxy sidecar. Acceptable values are ['Localhost', 'PodIP']
+  localProxyMode: Localhost
+
+  # -- Local DNS Proxy improves the performance of your computer by caching the responses coming from your DNS servers
+  localDNSProxy:
+    enable: false
+    searchesWithNamespace: true
+    searchesWithTrustDomain: true
+    generateIPv6BasedOnIPv4: false
+    wildcard:
+      enable: false
+      los: []
+      ips:
+        - ipv4: 127.0.0.2
+
+  # -- xNet DNS Proxy improves the performance of your computer by caching the responses coming from your DNS servers
+  xnetDNSProxy:
+    enable: false
+    upstreams:
+      - name: fsm-controller
+
+  # -- Sets the max data plane connections allowed for an instance of fsm-controller, set to 0 to not enforce limits
+  maxDataPlaneConnections: 0
+
+  # -- Sets the resync interval for regular proxy broadcast updates, set to 0s to not enforce any resync
+  configResyncInterval: "0s"
+
+  # -- Controller log verbosity
+  controllerLogLevel: info
+
+  # -- Enforce only deploying one mesh in the cluster
+  enforceSingleMesh: true
+
+  enableMultiClusters: false
+
+  # -- Prefix used in name of the webhook configuration resources
+  webhookConfigNamePrefix: fsm-webhook
+
+  # -- Namespace to deploy FSM in. If not specified, the Helm release namespace is used.
+  fsmNamespace: ""
+
+  #
+  # -- Tracing parameters
+  #
+  # The following section configures a destination collector where tracing
+  # data is sent to. Current implementation supports only Zipkin format
+  # backends (https://github.com/flomesh-io/fsm/issues/1596)
+  tracing:
+    # -- Toggles Sidecar's tracing functionality on/off for all sidecar proxies in the mesh
+    enable: false
+    # -- Address of the tracing collector service (must contain the namespace). When left empty, this is computed in helper template to "jaeger.<fsm-namespace>". Please override for BYO-tracing as documented in tracing.md
+    address: ""
+    # -- Port of the tracing collector service
+    port: 9411
+    # -- Tracing collector's API path where the spans will be sent to
+    endpoint: "/api/v2/spans"
+    # -- Sampled Fraction
+    image:
+      # -- Registry for Tracing image
+      registry: jaegertracing
+      # -- Tracing image name
+      name: all-in-one
+      # -- Tracing image tag
+      tag: latest
+
+    ## Node labels for pod assignment
+    ## Ref: https://kubernetes.io/docs/user-guide/node-selection/
+    nodeSelector: { }
+
+    ## Affinity settings for pod assignment
+    ## Ref: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/os
+                  operator: In
+                  values:
+                    - linux
+                - key: kubernetes.io/arch
+                  operator: In
+                  values:
+                    - amd64
+                    - arm64
+                    - ppc64le
+                    - s390x
+
+    # -- Node tolerations applied to control plane pods.
+    # The specified tolerations allow pods to schedule onto nodes with matching taints.
+    tolerations: [ ]
+
+  #
+  # -- Remote logging parameters
+  # 
+  # The following section configures a remote server where logging
+  # data is sent to.
+  remoteLogging:
+    # -- Toggles Sidecar's remote logging functionality on/off for all sidecar proxies in the mesh
+    # 需要打开，开启日志、链路追踪、可观测等功能
+    enable: true
+    # -- Level of the remote logging service
+    level: 2
+    # -- Address of the remote logging service (must contain the namespace). When left empty, this is computed in helper template to "remote-logging-service.<fsm-namespace>".
+    address: ""
+    # -- Port of the remote logging service
+    port: 30514
+    # -- Remote logging's API path where the spans will be sent to
+    endpoint: ""
+    # -- The authorization for remote logging service
+    # base64加密后的用户密码，例如：default:123456% 输入 "Basic ZGVmYXVsdDoxMjM0NTY="
+    authorization: ""
+    # -- Sampled Fraction
+    sampledFraction: "1.0"
+    # -- Secret Name
+    secretName: "fsm-remote-logging-secret"
+
+  # -- Specifies a global list of IP ranges to exclude from outbound traffic interception by the sidecar proxy.
+  # If specified, must be a list of IP ranges of the form a.b.c.d/x.
+  outboundIPRangeExclusionList: [ ]
+
+  # -- Specifies a global list of IP ranges to include for outbound traffic interception by the sidecar proxy.
+  # If specified, must be a list of IP ranges of the form a.b.c.d/x.
+  outboundIPRangeInclusionList: [ ]
+
+  # -- Specifies a global list of ports to exclude from outbound traffic interception by the sidecar proxy.
+  # If specified, must be a list of positive integers.
+  outboundPortExclusionList: [ ]
+
+  # -- Specifies a global list of ports to exclude from inbound traffic interception by the sidecar proxy.
+  # If specified, must be a list of positive integers.
+  inboundPortExclusionList: [ ]
+
+  # -- Specifies a global list of network interface names to exclude for inbound and outbound traffic interception by the sidecar proxy.
+  networkInterfaceExclusionList: [ ]
+
+  #
+  # -- FSM's sidecar injector parameters
+  injector:
+    # -- Sidecar injector's replica count (ignored when autoscale.enable is true)
+    replicaCount: 1
+    # -- Sidecar injector's container resource parameters
+    resource:
+      limits:
+        cpu: "1"
+        memory: "512M"
+      requests:
+        cpu: "0.5"
+        memory: "128M"
+    # -- Sidecar injector's pod labels
+    podLabels: { }
+    # -- Enable Pod Disruption Budget
+    enablePodDisruptionBudget: false
+    # -- Auto scale configuration
+    autoScale:
+      # -- Enable Autoscale
+      enable: false
+      # -- Minimum replicas for autoscale
+      minReplicas: 1
+      # -- Maximum replicas for autoscale
+      maxReplicas: 5
+      cpu:
+        # -- Average target CPU utilization (%)
+        targetAverageUtilization: 80
+      memory:
+        # -- Average target memory utilization (%)
+        targetAverageUtilization: 80
+    # -- Mutating webhook timeout
+    webhookTimeoutSeconds: 20
+
+    ## Node labels for pod assignment
+    ## Ref: https://kubernetes.io/docs/user-guide/node-selection/
+    nodeSelector: { }
+
+    ## Affinity settings for pod assignment
+    ## Ref: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/os
+                  operator: In
+                  values:
+                    - linux
+                - key: kubernetes.io/arch
+                  operator: In
+                  values:
+                    - amd64
+                    - arm64
+      podAntiAffinity:
+        preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                  - key: app
+                    operator: In
+                    values:
+                      - fsm-injector
+              topologyKey: kubernetes.io/hostname
+            weight: 100
+
+    # -- Node tolerations applied to control plane pods.
+    # The specified tolerations allow pods to schedule onto nodes with matching taints.
+    tolerations: [ ]
+
+    # -- FSM sidecar injector's init-container resource parameters.
+    initResources:
+      limits:
+        cpu: "500m"
+        memory: "512M"
+      requests:
+        cpu: "200m"
+        memory: "128M"
+
+  # -- Run init container in privileged mode
+  enablePrivilegedInitContainer: false
+
+  #
+  # -- Feature flags for experimental features
+  featureFlags:
+    # -- Enable FSM's Egress policy API.
+    # When enabled, fine grained control over Egress (external) traffic is enforced
+    enableEgressPolicy: true
+    # -- Enable async proxy-service mapping
+    enableAsyncProxyServiceMapping: false
+    # -- Enables FSM's IngressBackend policy API.
+    # When enabled, FSM will use the IngressBackend API allow ingress traffic to mesh backends
+    enableIngressBackendPolicy: true
+    # -- Enables FSM's AccessControl policy API.
+    # When enabled, FSM will use the AccessControl API allow access control traffic to mesh backends
+    enableAccessControlPolicy: true
+    # When enabled, FSM can issue certificates for external services.
+    enableAccessCertPolicy: false
+    # -- Enables traffic warmup feature
+    enableTrafficWarmupPolicy: false
+    # -- Enable Sidecar Pretty Config
+    enableSidecarPrettyConfig: true
+    # -- Enable Sidecar active health checks
+    enableSidecarActiveHealthChecks: false
+    # -- Enables SnapshotCache feature for Sidecar xDS server.
+    enableSnapshotCacheMode: false
+    # -- Enable Retry Policy for automatic request retries
+    enableRetryPolicy: false
+    # -- Enable Plugin Policy for extend
+    enablePluginPolicy: false
+    # -- Enable the MeshRootCertificate to configure the FSM certificate provider
+    enableMeshRootCertificate: false
+    # -- Enable AutoDefaultRoute
+    enableAutoDefaultRoute: false
+    # -- Enable validate Gateway listener hostname, enforce the hostname is DNS name not IP address
+    enableValidateGatewayListenerHostname: true
+    # -- Enable validate HTTP route hostnames, enforce the hostname is DNS name not IP address
+    enableValidateHTTPRouteHostnames: true
+    # -- Enable validate GRPC route hostnames, enforce the hostname is DNS name not IP address
+    enableValidateGRPCRouteHostnames: true
+    # -- Enable validate TLS route hostnames, enforce the hostname is DNS name not IP address
+    enableValidateTLSRouteHostnames: true
+    # -- Use EndpointSlices for calculating Gateway routes, it's enabled by default if running on Kubernetes 1.21 or later
+    useEndpointSlicesForGateway: true
+    # -- Drop route rule of GatewayAPI if no available backends
+    dropRouteRuleIfNoAvailableBackends: false
+
+  # -- Node tolerations applied to control plane pods.
+  # The specified tolerations allow pods to schedule onto nodes with matching taints.
+  controlPlaneTolerations: [ ]
+
+  #
+  # -- FSM bootstrap parameters
+  fsmBootstrap:
+    # -- FSM bootstrap's replica count
+    replicaCount: 1
+    # -- FSM bootstrap's container resource parameters
+    resource:
+      limits:
+        cpu: "0.5"
+        memory: "512M"
+      requests:
+        cpu: "0.3"
+        memory: "128M"
+    # -- FSM bootstrap's pod labels
+    podLabels: { }
+
+    ## Affinity settings for pod assignment
+    ## Ref: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/os
+                  operator: In
+                  values:
+                    - linux
+                - key: kubernetes.io/arch
+                  operator: In
+                  values:
+                    - amd64
+                    - arm64
+      podAntiAffinity:
+        preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                  - key: app
+                    operator: In
+                    values:
+                      - fsm-bootstrap
+              topologyKey: kubernetes.io/hostname
+            weight: 100
+
+    ## Node labels for pod assignment
+    ## Ref: https://kubernetes.io/docs/user-guide/node-selection/
+    nodeSelector: { }
+
+    # -- Node tolerations applied to control plane pods.
+    # The specified tolerations allow pods to schedule onto nodes with matching taints.
+    tolerations: [ ]
+
+  #
+  # -- FSM Pipy Ingress Controller parameters
+  fsmIngress:
+    className: "pipy"
+    enabled: false
+    namespaced: false
+    logLevel: info
+    http:
+      enabled: true
+      port: 80
+      containerPort: 8000
+      nodePort: 30508
+    tls:
+      enabled: false
+      port: 443
+      containerPort: 8443
+      nodePort: 30607
+      mTLS: false
+      sslPassthrough:
+        enabled: false
+        upstreamPort: 443
+    # -- FSM Pipy Ingress Controller's replica count (ignored when autoscale.enable is true)
+    replicaCount: 1
+    service:
+      name: fsm-ingress
+      type: LoadBalancer
+      annotations: {}
+    # -- FSM Pipy Ingress Controller's container resource parameters.
+    resources:
+      limits:
+        cpu: "2"
+        memory: "1G"
+      requests:
+        cpu: "0.5"
+        memory: "128M"
+    # Extra env variables those will be appended to ingress container
+    env:
+      - name: GIN_MODE
+        value: release
+    # -- FSM Pipy Ingress Controller's pod labels
+    podLabels: { }
+    podAnnotations: { }
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 65532
+      runAsGroup: 65532
+      seccompProfile:
+        type: RuntimeDefault
+      # fsGroup: 2000
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+          - ALL
+#        add:
+#        - NET_BIND_SERVICE
+
+    ## Affinity settings for pod assignment
+    ## Ref: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/os
+                  operator: In
+                  values:
+                    - linux
+                - key: kubernetes.io/arch
+                  operator: In
+                  values:
+                    - amd64
+                    - arm64
+      podAntiAffinity:
+        preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                  - key: app
+                    operator: In
+                    values:
+                      - fsm-ingress
+                  - key: networking.flomesh.io/namespaced
+                    operator: In
+                    values:
+                      - "false"
+              topologyKey: kubernetes.io/hostname
+            weight: 100
+
+    # -- Node tolerations applied to control plane pods.
+    # The specified tolerations allow pods to schedule onto nodes with matching taints.
+    tolerations: [ ]
+
+    # -- Node selector applied to control plane pods.
+    nodeSelector: { }
+
+    # -- FSM ingress's init-container resource parameters.
+    initResources:
+      limits:
+        cpu: "500m"
+        memory: "512M"
+      requests:
+        cpu: "200m"
+        memory: "128M"
+
+  #
+  # -- FSM GatewayAPI parameters
+  fsmGateway:
+    enabled: false
+    logLevel: info
+
+  #
+  # -- FSM ServiceLB parameters
+  serviceLB:
+    enabled: false
+    image:
+      # -- Registry for service-lb image
+      registry: flomesh
+      # -- service-lb image name
+      name: mirrored-klipper-lb
+      # -- service-lb image tag
+      tag: v0.4.7
+
+  #
+  # -- FSM FLB parameters
+  flb:
+    enabled: false
+    strictMode: false
+    upstreamMode: Endpoint
+    secretName: fsm-flb-secret
+    baseUrl: http://localhost:1337
+    username: admin
+    password: admin
+    k8sCluster: "UNKNOWN"
+    defaultAddressPool: default
+    # -- Default algorithm for load balancing, default value is `"rr"`(Round Robin). Available optiosn are `"ch"`(Consistency Hash) and `"lc"`(Least Connections) 
+    defaultAlgo: rr
+
+  #
+  # -- FSM Egress Gateway parameters
+  egressGateway:
+    enabled: false
+    name: fsm-egress-gateway
+    # -- FSM Egress Gateway's replica count (ignored when autoscale.enable is true)
+    replicaCount: 1
+    # -- FSM Egress Gateway's container resource parameters.
+    resources:
+      limits:
+        cpu: 1000m
+        memory: 512M
+      requests:
+        cpu: 300m
+        memory: 128M
+    podLabels: { }
+    podAnnotations: { }
+    mode: http2tunnel
+    port: 1080
+    adminPort: 6060
+    logLevel: error
+
+  #
+  # -- FSM resource validator webhook configuration
+  validatorWebhook:
+    # -- Name of the ValidatingWebhookConfiguration
+    webhookConfigurationName: ""
+
+  #
+  # -- FSM's preinstall hook parameters
+
+  preinstall:
+    ## Affinity settings for pod assignment
+    ## Ref: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/os
+                  operator: In
+                  values:
+                    - linux
+                - key: kubernetes.io/arch
+                  operator: In
+                  values:
+                    - amd64
+                    - arm64
+    ## Node labels for pod assignment
+    ## Ref: https://kubernetes.io/docs/user-guide/node-selection/
+    nodeSelector: { }
+
+    # -- Node tolerations applied to control plane pods.
+    # The specified tolerations allow pods to schedule onto nodes with matching taints.
+    tolerations: [ ]
+
+    # -- FSM preinstall hook's container resource parameters.
+    resources:
+      limits:
+        cpu: 500m
+        memory: 512M
+      requests:
+        cpu: 200m
+        memory: 128M
+
+  cleanup:
+    ## Node labels for pod assignment
+    ## Ref: https://kubernetes.io/docs/user-guide/node-selection/
+    nodeSelector: { }
+
+    ## Affinity settings for pod assignment
+    ## Ref: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/os
+                  operator: In
+                  values:
+                    - linux
+                - key: kubernetes.io/arch
+                  operator: In
+                  values:
+                    - amd64
+                    - arm64
+
+    # -- Node tolerations applied to control plane pods.
+    # The specified tolerations allow pods to schedule onto nodes with matching taints.
+    tolerations: [ ]
+
+    # -- FSM cleanup hook's container resource parameters.
+    resources:
+      limits:
+        cpu: 500m
+        memory: 512M
+      requests:
+        cpu: 200m
+        memory: 128M
+
+#
+# -- SMI configuration
+smi:
+  # -- Enables validation of SMI Traffic Target
+  validateTrafficTarget: true
+
+#
+# -- ClusterSet configuration
+clusterSet:
+  isManaged: false
+  region: default
+  zone: default
+  group: default
+  name: local
+  controlPlaneUID: ""
